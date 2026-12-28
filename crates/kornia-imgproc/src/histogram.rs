@@ -51,6 +51,8 @@ pub fn compute_histogram(
     }
 
     // we assume 8-bit images for now and range [0, 255]
+    // The CUDA launcher still takes scale, but the kernel no longer uses it.
+    #[cfg(feature = "cuda")]
     let scale = 256.0 / num_bins as f32;
 
     #[cfg(feature = "cuda")]
@@ -64,7 +66,10 @@ pub fn compute_histogram(
 
     let counts = count_levels(src.as_slice());
     for (level, count) in counts.into_iter().enumerate() {
-        hist[(level as f32 / scale).floor() as usize] += count;
+        // Integer binning: floor(level * num_bins / 256). Dividing by the f32
+        // scale 256 / num_bins rounds below an exact integer at some bin edges
+        // (level 128 with 14 bins gives 6.9999995) and lands one bin too low.
+        hist[level * num_bins / 256] += count;
     }
 
     Ok(())

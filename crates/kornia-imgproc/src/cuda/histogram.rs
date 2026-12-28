@@ -2,8 +2,8 @@
 //!
 //! * `histogram_u8`: grid-stride over the pixels, per-block shared `u32`
 //!   bins accumulated with `atomicAdd`, flushed to the global histogram.
-//!   Binning mirrors the CPU expression (`floorf(px / scale)` with the same
-//!   f32 `scale = 256 / num_bins`), and integer atomic addition is
+//!   Binning mirrors the CPU expression (`px * num_bins / 256`), and integer
+//!   atomic addition is
 //!   commutative — counts are EXACTLY equal to the CPU's.
 //! * `equalize_lut_u8`: one block builds the 256-entry LUT. Thread 0 runs
 //!   the sequential cdf scan (256 adds — deterministic, sync-free), then
@@ -42,8 +42,8 @@ extern "C" __global__ void histogram_u8(
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
     unsigned int stride = gridDim.x * blockDim.x;
     for (unsigned int i = idx; i < n; i += stride) {
-        // Same binning expression as the CPU: (px as f32 / scale).floor().
-        unsigned int bin = (unsigned int)floorf((float)__ldg(&src[i]) / scale);
+        // Same binning expression as the CPU: px * num_bins / 256.
+        unsigned int bin = (unsigned int)__ldg(&src[i]) * num_bins / 256u;
         atomicAdd(&bins[bin], 1u);
     }
     __syncthreads();

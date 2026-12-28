@@ -1,0 +1,1 @@
+`compute_histogram` put pixels that sit exactly on a bin edge one bin too low for some bin counts, for example level 128 with 14 bins. Binning now uses integer math, `level * num_bins / 256`, on the CPU and in the CUDA kernel.
